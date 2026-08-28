@@ -93,6 +93,18 @@ function extractThumbnail(html: string, baseUrl: string): string | null {
   return null;
 }
 
+function extractTextSnippet(html: string): string | null {
+  const withoutScripts = html
+    .replace(/<script[\s\S]*?<\/script>/gi, " ")
+    .replace(/<style[\s\S]*?<\/style>/gi, " ")
+    .replace(/<noscript[\s\S]*?<\/noscript>/gi, " ");
+  const bodyMatch = withoutScripts.match(/<body[^>]*>([\s\S]*?)<\/body>/i);
+  const source = bodyMatch ? bodyMatch[1] : withoutScripts;
+  const text = decodeEntities(source.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim()).slice(0, 2000);
+  if (text.length < 80) return null;
+  return text;
+}
+
 export function fallbackMetadata(rawUrl: string): MetadataResult {
   const url = normalizeUrl(rawUrl);
   let domain = getDomain(url);
@@ -108,17 +120,21 @@ export function fallbackMetadata(rawUrl: string): MetadataResult {
   };
 }
 
-export async function fetchMetadata(rawUrl: string): Promise<MetadataResult> {
+export interface FetchMetadataResult extends MetadataResult {
+  textSnippet: string | null;
+}
+
+export async function fetchMetadata(rawUrl: string): Promise<FetchMetadataResult> {
   const fallback = fallbackMetadata(rawUrl);
 
   let target: URL;
   try {
     target = new URL(fallback.url);
   } catch {
-    return fallback;
+    return { ...fallback, textSnippet: null };
   }
   if (target.protocol !== "http:" && target.protocol !== "https:") {
-    return fallback;
+    return { ...fallback, textSnippet: null };
   }
 
   let response: Response;
@@ -134,17 +150,17 @@ export async function fetchMetadata(rawUrl: string): Promise<MetadataResult> {
       cache: "no-store",
     });
   } catch {
-    return fallback;
+    return { ...fallback, textSnippet: null };
   }
 
   const finalUrl = response.url || target.toString();
   if (!response.ok) {
-    return { ...fallback, url: finalUrl };
+    return { ...fallback, url: finalUrl, textSnippet: null };
   }
 
   const contentType = response.headers.get("content-type") ?? "";
   if (!contentType.includes("html") && !contentType.includes("xml") && contentType !== "") {
-    return { ...fallback, url: finalUrl };
+    return { ...fallback, url: finalUrl, textSnippet: null };
   }
 
   let html: string;
@@ -155,11 +171,11 @@ export async function fetchMetadata(rawUrl: string): Promise<MetadataResult> {
       : buffer;
     html = new TextDecoder("utf-8", { fatal: false }).decode(sliced);
   } catch {
-    return { ...fallback, url: finalUrl };
+    return { ...fallback, url: finalUrl, textSnippet: null };
   }
 
   if (!html || html.length < 20) {
-    return { ...fallback, url: finalUrl };
+    return { ...fallback, url: finalUrl, textSnippet: null };
   }
 
   const head = html.slice(0, MAX_HTML_BYTES);
@@ -187,5 +203,6 @@ export async function fetchMetadata(rawUrl: string): Promise<MetadataResult> {
     favicon_url: extractFavicon(head, finalUrl),
     thumbnail_url: extractThumbnail(head, finalUrl),
     resource_type: detectResourceType(finalUrl),
+    textSnippet: extractTextSnippet(html),
   };
 }

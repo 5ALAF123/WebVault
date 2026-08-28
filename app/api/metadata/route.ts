@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { fetchMetadata } from "@/lib/metadata/fetch-metadata";
+import { generateAIDescription } from "@/lib/ai/generate-description";
 import { metadataRequestSchema } from "@/lib/validations";
 
 export const runtime = "nodejs";
@@ -22,7 +23,24 @@ export async function POST(request: NextRequest) {
 
   try {
     const metadata = await fetchMetadata(parsed.data.url);
-    return NextResponse.json(metadata);
+    const { textSnippet, ...rest } = metadata;
+
+    const shouldUseAI = !rest.description || rest.description.length < 80;
+    if (shouldUseAI) {
+      const aiDescription = await generateAIDescription({
+        title: rest.title,
+        domain: rest.domain,
+        url: rest.url,
+        description: rest.description,
+        textSnippet,
+        resourceType: rest.resource_type,
+      });
+      if (aiDescription) {
+        return NextResponse.json({ ...rest, description: aiDescription, aiGenerated: true });
+      }
+    }
+
+    return NextResponse.json(rest);
   } catch {
     return NextResponse.json(
       { error: "Metadata could not be retrieved." },
