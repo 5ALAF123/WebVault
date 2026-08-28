@@ -57,10 +57,19 @@ export function mapResourceRow(row: RawResourceRow): Resource {
 
 export const RESOURCE_SELECT = "*, resource_tags(tags(*)), collection_resources(collections(*))";
 
+function getSelect(filters: ResourceFiltersInput): string {
+  const hasCollection = Boolean(filters.collectionId);
+  const hasTags = Boolean(filters.tagIds && filters.tagIds.length > 0);
+  if (hasCollection && hasTags) return "*, resource_tags!inner(tags(*)), collection_resources!inner(collections(*))";
+  if (hasCollection) return "*, resource_tags(tags(*)), collection_resources!inner(collections(*))";
+  if (hasTags) return "*, resource_tags!inner(tags(*)), collection_resources(collections(*))";
+  return RESOURCE_SELECT;
+}
+
 function buildQuery(client: SupabaseClient, filters: ResourceFiltersInput, page: number) {
   let query = client
     .from("resources")
-    .select(RESOURCE_SELECT)
+    .select(getSelect(filters))
     .eq("is_archived", filters.archived ?? false);
 
   if (filters.favoriteOnly) query = query.eq("is_favorite", true);

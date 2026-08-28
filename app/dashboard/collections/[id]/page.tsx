@@ -101,9 +101,8 @@ export default function CollectionDetailPage() {
           collectionId={collection.id}
           emptyState={{
             icon: <Plus />,
-            title: `Nothing in "${collection.name}" yet`,
-            description:
-              "Save a resource and assign it to this collection to see it here.",
+            title: "Bring something here",
+            description: `This collection is empty — open any resource's ••• menu → Collection → "${collection.name}" to add it.`,
           }}
         />
       ) : null}
