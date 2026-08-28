@@ -26,26 +26,40 @@ export async function updateSession(request: NextRequest) {
     },
   });
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  const path = request.nextUrl.pathname;
-  const isAuthPage =
-    path === "/login" || path === "/signup" || path === "/forgot-password";
-
-  if (!user && (path.startsWith("/dashboard") || path === "/reset-password")) {
-    const redirectUrl = request.nextUrl.clone();
-    redirectUrl.pathname = "/login";
-    redirectUrl.searchParams.set("redirect", path);
-    return NextResponse.redirect(redirectUrl);
+  let user: { id: string } | null = null;
+  try {
+    const timeout = new Promise<never>((_, reject) =>
+      setTimeout(() => reject(new Error("auth timeout")), 1500)
+    );
+    const result = (await Promise.race([
+      supabase.auth.getUser(),
+      timeout,
+    ])) as Awaited<ReturnType<typeof supabase.auth.getUser>>;
+    user = result.data.user as { id: string } | null;
+  } catch {
+    return supabaseResponse;
   }
 
-  if (user && isAuthPage) {
-    const redirectUrl = request.nextUrl.clone();
-    redirectUrl.pathname = "/dashboard";
-    redirectUrl.search = "";
-    return NextResponse.redirect(redirectUrl);
+  try {
+    const path = request.nextUrl.pathname;
+    const isAuthPage =
+      path === "/login" || path === "/signup" || path === "/forgot-password";
+
+    if (!user && (path.startsWith("/dashboard") || path === "/reset-password")) {
+      const redirectUrl = request.nextUrl.clone();
+      redirectUrl.pathname = "/login";
+      redirectUrl.searchParams.set("redirect", path);
+      return NextResponse.redirect(redirectUrl);
+    }
+
+    if (user && isAuthPage) {
+      const redirectUrl = request.nextUrl.clone();
+      redirectUrl.pathname = "/dashboard";
+      redirectUrl.search = "";
+      return NextResponse.redirect(redirectUrl);
+    }
+  } catch {
+    return supabaseResponse;
   }
 
   return supabaseResponse;
