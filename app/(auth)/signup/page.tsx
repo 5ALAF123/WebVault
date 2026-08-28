@@ -6,6 +6,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { AuthShell, FormFieldError } from "@/components/auth/auth-shell";
 import { GoogleButton } from "@/components/auth/google-button";
+import { GithubButton } from "@/components/auth/github-button";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -95,7 +96,10 @@ export default function SignupPage() {
         </div>
       ) : (
         <>
-          <GoogleButton label="Sign up with Google" />
+          <div className="flex flex-col gap-2">
+            <GoogleButton label="Sign up with Google" />
+            <GithubButton label="Sign up with GitHub" />
+          </div>
           <div className="my-5 flex items-center gap-3">
             <span className="h-px flex-1 bg-line" />
             <span className="text-[11px] uppercase tracking-wider text-subtle">or</span>
