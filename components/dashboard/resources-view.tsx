@@ -35,6 +35,7 @@ interface ResourcesViewProps {
   showTypeFilter?: boolean;
   showSearch?: boolean;
   sortOverride?: SortKey;
+  hideAssignedFromNone?: boolean;
   emptyState: {
     icon: React.ReactNode;
     title: string;
@@ -51,6 +52,7 @@ export function ResourcesView({
   showTypeFilter = true,
   showSearch = true,
   sortOverride,
+  hideAssignedFromNone = false,
   emptyState,
 }: ResourcesViewProps) {
   const { toast } = useToast();
@@ -80,8 +82,13 @@ export function ResourcesView({
     [archived, favoriteOnly, collectionId, tagId, typeFilter, sortKey, search, sortOverride]
   );
 
-  const { items, loading, error, hasMore, loadMore, patchLocal, removeLocal } =
+  const { items: rawItems, loading, error, hasMore, loadMore, patchLocal, removeLocal } =
     useResourceList(filters);
+
+  const items = React.useMemo(() => {
+    if (hideAssignedFromNone) return rawItems.filter((r) => r.collections.length === 0);
+    return rawItems;
+  }, [rawItems, hideAssignedFromNone]);
 
   React.useEffect(() => {
     const pending = consumePendingResourceAction();

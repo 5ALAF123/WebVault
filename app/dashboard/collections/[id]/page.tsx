@@ -3,11 +3,12 @@
 import * as React from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { ArrowLeft, Folder, Pencil, Plus } from "lucide-react";
+import { ArrowLeft, Folder, Pencil, Plus, Layers } from "lucide-react";
 import { useVault } from "@/components/providers/vault-provider";
 import { useCollectionActions } from "@/hooks/use-collections";
 import { ResourcesView } from "@/components/dashboard/resources-view";
 import { CollectionModal } from "@/components/collections/collection-modal";
+import { AddResourcesDialog } from "@/components/collections/add-resources-dialog";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -20,11 +21,13 @@ export default function CollectionDetailPage() {
   const { collections, status } = useVault();
   const { updateCollection } = useCollectionActions();
   const [modalOpen, setModalOpen] = React.useState(false);
+  const [addOpen, setAddOpen] = React.useState(false);
 
+  const isNone = collectionId === "none";
   const loading = status !== "ready";
-  const collection = collections.find((c) => c.id === collectionId);
+  const collection = isNone ? null : collections.find((c) => c.id === collectionId);
 
-  if (!loading && !collection) {
+  if (!loading && !collection && !isNone) {
     return (
       <div className="mx-auto max-w-3xl pt-10">
         <EmptyState
@@ -44,7 +47,7 @@ export default function CollectionDetailPage() {
     );
   }
 
-  const Icon = collection ? collectionIconFor(collection) : Folder;
+  const Icon = isNone ? Layers : collection ? collectionIconFor(collection) : Folder;
 
   return (
     <div className="mx-auto max-w-7xl">
@@ -57,12 +60,24 @@ export default function CollectionDetailPage() {
           All collections
         </Link>
 
-        {loading || !collection ? (
+        {loading || (!collection && !isNone) ? (
           <div className="mt-4 flex items-center gap-4">
             <Skeleton className="size-14 rounded-2xl" />
             <div className="space-y-2">
               <Skeleton className="h-6 w-48" />
               <Skeleton className="h-3.5 w-24" />
+            </div>
+          </div>
+        ) : isNone ? (
+          <div className="mt-4 flex flex-wrap items-start justify-between gap-3">
+            <div className="flex items-center gap-4">
+              <span className="flex size-13 shrink-0 items-center justify-center rounded-2xl bg-zinc-500/10 text-zinc-400">
+                <Icon className="size-6" />
+              </span>
+              <div>
+                <h1 className="text-xl font-semibold tracking-tight text-fg sm:text-2xl">No collection</h1>
+                <p className="mt-0.5 text-sm text-muted">Resources not assigned to any collection.</p>
+              </div>
             </div>
           </div>
         ) : (
@@ -75,47 +90,68 @@ export default function CollectionDetailPage() {
               </span>
               <div>
                 <h1 className="text-xl font-semibold tracking-tight text-fg sm:text-2xl">
-                  {collection.name}
+                  {collection!.name}
                 </h1>
                 <p className="mt-0.5 text-sm text-muted">
-                  {collection.resource_count}{" "}
-                  {collection.resource_count === 1 ? "resource" : "resources"}
-                  {collection.description ? <span className="text-subtle"> · {collection.description}</span> : null}
+                  {collection!.resource_count}{" "}
+                  {collection!.resource_count === 1 ? "resource" : "resources"}
+                  {collection!.description ? <span className="text-subtle"> · {collection!.description}</span> : null}
                 </p>
               </div>
             </div>
-            <Button
-              variant="secondary"
-              onClick={() => setModalOpen(true)}
-            >
-              <Pencil />
-              Edit collection
-            </Button>
+            <div className="flex items-center gap-2">
+              <Button variant="primary" onClick={() => setAddOpen(true)}>
+                <Layers />
+                Add resources
+              </Button>
+              <Button variant="secondary" onClick={() => setModalOpen(true)}>
+                <Pencil />
+                Edit collection
+              </Button>
+            </div>
           </div>
         )}
       </div>
 
-      {collection ? (
+      {isNone ? (
+        <ResourcesView
+          key="none"
+          hideAssignedFromNone
+          emptyState={{
+            icon: <Folder />,
+            title: "No unassigned resources",
+            description: "Everything is organized — all resources are in a collection.",
+          }}
+        />
+      ) : collection ? (
         <ResourcesView
           key={collection.id}
           collectionId={collection.id}
           emptyState={{
             icon: <Plus />,
             title: "Bring something here",
-            description: `This collection is empty — open any resource's ••• menu → Collection → "${collection.name}" to add it.`,
+            description: `This collection is empty — open any resource's ••• menu → Collection → "${collection!.name}" to add it, or use "Add resources".`,
           }}
         />
       ) : null}
 
-      {collection ? (
-        <CollectionModal
-          open={modalOpen}
-          onOpenChange={setModalOpen}
-          collection={collection}
-          onSubmit={async (values: CollectionFormValues) => {
-            await updateCollection(collection.id, values);
-          }}
-        />
+      {collection && !isNone ? (
+        <>
+          <CollectionModal
+            open={modalOpen}
+            onOpenChange={setModalOpen}
+            collection={collection}
+            onSubmit={async (values: CollectionFormValues) => {
+              await updateCollection(collection.id, values);
+            }}
+          />
+          <AddResourcesDialog
+            open={addOpen}
+            onOpenChange={setAddOpen}
+            collectionId={collection.id}
+            collectionName={collection.name}
+          />
+        </>
       ) : null}
     </div>
   );
