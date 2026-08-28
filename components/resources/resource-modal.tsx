@@ -2,11 +2,13 @@
 
 import * as React from "react";
 import {
+  AlertTriangle,
   Check,
   FolderPlus,
   Globe,
   Hash,
   Loader2,
+  Plus,
   RefreshCw,
   Sparkles,
   X,
@@ -27,6 +29,7 @@ import { describeSupabaseError } from "@/lib/errors";
 import { RESOURCE_TYPE_LIST } from "@/lib/constants";
 import type { MetadataResult, Resource } from "@/types/database";
 import { cn, getDomain, isValidUrl, normalizeUrl, tagColor, TAG_COLORS } from "@/lib/utils";
+import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 
 interface ResourceModalProps {
   open: boolean;
@@ -103,11 +106,15 @@ function ResourceModalInner({
   const [showNewCollection, setShowNewCollection] = React.useState(false);
   const [newCollectionName, setNewCollectionName] = React.useState("");
   const [creatingCollection, setCreatingCollection] = React.useState(false);
+  const [aiSuggestedTags, setAiSuggestedTags] = React.useState<string[]>([]);
+  const [duplicate, setDuplicate] = React.useState<{ id: string; title: string } | null>(null);
 
   React.useEffect(() => {
     if (!open) return;
     setErrors({});
     setMetaState("idle");
+    setAiSuggestedTags([]);
+    setDuplicate(null);
     if (resource) {
       setUrl(resource.url);
       setTitle(resource.title);
@@ -132,21 +139,44 @@ function ResourceModalInner({
     }
   }, [open, resource]);
 
+  React.useEffect(() => {
+    if (!open || isEdit || !isValidUrl(url)) {
+      if (!isValidUrl(url)) setDuplicate(null);
+      return;
+    }
+    const normalized = normalizeUrl(url).replace(/\/$/, "").toLowerCase();
+    const timer = window.setTimeout(async () => {
+      const client = getSupabaseBrowserClient();
+      if (!client) return;
+      const { data } = await client.from("resources").select("id,title,url").limit(2000);
+      const match = (data ?? []).find((r) => normalizeUrl(r.url as string).replace(/\/$/, "").toLowerCase() === normalized);
+      if (match) setDuplicate({ id: match.id as string, title: match.title as string });
+      else setDuplicate(null);
+    }, 400);
+    return () => window.clearTimeout(timer);
+  }, [url, open, isEdit]);
+
   async function fetchMetadata(targetUrl: string, manual: boolean) {
     if (!isValidUrl(targetUrl)) {
       if (manual) toast({ title: "Enter a valid URL first", variant: "error" });
       return;
     }
     setMetaState("loading");
+    setAiSuggestedTags([]);
     try {
       const response = await fetch("/api/metadata", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ url: normalizeUrl(targetUrl) }),
       });
-      const data = (await response.json()) as Partial<MetadataResult> & { error?: string };
+      const data = (await response.json()) as Partial<MetadataResult> & {
+        error?: string;
+        suggestedTags?: string[];
+        aiGenerated?: boolean;
+      };
       if (!response.ok || !data.title) throw new Error(data.error ?? "Metadata unavailable");
       applyMetadata(data as MetadataResult, targetUrl, manual);
+      if (data.suggestedTags?.length) setAiSuggestedTags(data.suggestedTags);
       setMetaState("done");
     } catch {
       const domain = getDomain(normalizeUrl(targetUrl));
@@ -339,6 +369,11 @@ function ResourceModalInner({
               <Sparkles className="size-3" /> Metadata applied automatically
             </p>
           ) : null}
+          {duplicate && !isEdit ? (
+            <div className="mt-2 flex items-center gap-2 rounded-lg border border-amber-500/20 bg-amber-500/10 px-3 py-2 text-xs text-amber-300">
+              <AlertTriangle className="size-3.5 shrink-0" /> Already saved as &ldquo;{duplicate.title}&rdquo; — saving again will create a duplicate.
+            </div>
+          ) : null}
         </div>
 
         <div>
@@ -436,6 +471,27 @@ function ResourceModalInner({
                   </button>
                 );
               })}
+            </div>
+          ) : null}
+          {aiSuggestedTags.length > 0 ? (
+            <div className="mt-2 flex flex-wrap items-center gap-1.5">
+              <span className="flex items-center gap-1 text-xs text-muted">
+                <Sparkles className="size-3" /> AI suggests:
+              </span>
+              {aiSuggestedTags.map((tag) => (
+                <button
+                  key={tag}
+                  type="button"
+                  onClick={async () => {
+                    const ids = await findOrCreateTags([tag]);
+                    setSelectedTagIds((prev) => Array.from(new Set([...prev, ...ids])));
+                    setAiSuggestedTags((prev) => prev.filter((t) => t !== tag));
+                  }}
+                  className="inline-flex items-center gap-1 rounded-md border border-accent/30 bg-accent/10 px-2 py-0.5 text-xs font-medium text-accent transition-colors hover:bg-accent/20"
+                >
+                  #{tag} <Plus className="size-3" />
+                </button>
+              ))}
             </div>
           ) : null}
         </div>

@@ -27,7 +27,7 @@ export async function POST(request: NextRequest) {
 
     const shouldUseAI = !rest.description || rest.description.length < 80;
     if (shouldUseAI) {
-      const aiDescription = await generateAIDescription({
+      const aiResult = await generateAIDescription({
         title: rest.title,
         domain: rest.domain,
         url: rest.url,
@@ -35,8 +35,16 @@ export async function POST(request: NextRequest) {
         textSnippet,
         resourceType: rest.resource_type,
       });
-      if (aiDescription) {
-        return NextResponse.json({ ...rest, description: aiDescription, aiGenerated: true });
+      if (aiResult?.description) {
+        return NextResponse.json({
+          ...rest,
+          description: aiResult.description,
+          suggestedTags: aiResult.tags,
+          aiGenerated: true,
+        });
+      }
+      if (aiResult?.tags?.length) {
+        return NextResponse.json({ ...rest, suggestedTags: aiResult.tags, aiGenerated: true });
       }
     }
 
