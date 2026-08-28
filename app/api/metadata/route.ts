@@ -1,11 +1,37 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { createClient } from "@/lib/supabase/server";
 import { fetchMetadata } from "@/lib/metadata/fetch-metadata";
 import { generateAIDescription } from "@/lib/ai/generate-description";
 import { metadataRequestSchema } from "@/lib/validations";
 
 export const runtime = "nodejs";
 
+const RATE_LIMIT = new Map<string, { count: number; reset: number }>();
+
+function isRateLimited(ip: string): boolean {
+  const now = Date.now();
+  const entry = RATE_LIMIT.get(ip);
+  if (!entry || now > entry.reset) {
+    RATE_LIMIT.set(ip, { count: 1, reset: now + 60_000 });
+    return false;
+  }
+  entry.count += 1;
+  return entry.count > 20;
+}
+
 export async function POST(request: NextRequest) {
+  const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
+  if (isRateLimited(ip)) {
+    return NextResponse.json({ error: "Too many requests. Try again in a minute." }, { status: 429 });
+  }
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) {
+    return NextResponse.json({ error: "Sign in to fetch metadata." }, { status: 401 });
+  }
   let body: unknown;
   try {
     body = await request.json();

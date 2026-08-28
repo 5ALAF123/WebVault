@@ -7,6 +7,19 @@ const MAX_HTML_BYTES = 400_000;
 const USER_AGENT =
   "Mozilla/5.0 (compatible; WebVaultBot/1.0; +https://webvault.app/bot)";
 
+const BLOCKED_HOSTS = new Set(["localhost", "127.0.0.1", "::1", "0.0.0.0"]);
+
+function isBlockedHost(hostname: string): boolean {
+  const h = hostname.toLowerCase();
+  if (BLOCKED_HOSTS.has(h)) return true;
+  if (h.endsWith(".localhost")) return true;
+  if (/^10\./.test(h)) return true;
+  if (/^192\.168\./.test(h)) return true;
+  if (/^172\.(1[6-9]|2[0-9]|3[0-1])\./.test(h)) return true;
+  if (h === "169.254.169.254" || h === "metadata.google.internal") return true;
+  return false;
+}
+
 function decodeEntities(input: string): string {
   return input
     .replace(/&quot;/gi, '"')
@@ -134,6 +147,9 @@ export async function fetchMetadata(rawUrl: string): Promise<FetchMetadataResult
     return { ...fallback, textSnippet: null };
   }
   if (target.protocol !== "http:" && target.protocol !== "https:") {
+    return { ...fallback, textSnippet: null };
+  }
+  if (isBlockedHost(target.hostname)) {
     return { ...fallback, textSnippet: null };
   }
 
