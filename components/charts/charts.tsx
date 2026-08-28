@@ -62,11 +62,15 @@ export function TypeDistributionChart({ data }: TypeDistributionProps) {
             </Pie>
             <ReTooltip
               contentStyle={{
-                background: "var(--surface)",
+                backgroundColor: "var(--surface)",
                 border: "1px solid var(--line)",
                 borderRadius: "12px",
                 fontSize: "12px",
+                color: "var(--fg)",
               }}
+              labelStyle={{ color: "var(--fg)" }}
+              itemStyle={{ color: "var(--fg)" }}
+              wrapperStyle={{ outline: "none" }}
             />
           </PieChart>
         </ResponsiveContainer>
@@ -114,11 +118,15 @@ export function GrowthChart({ data }: { data: { date: string; count: number }[] 
           <YAxis tick={{ fontSize: 11, fill: "var(--subtle)" }} axisLine={false} tickLine={false} allowDecimals={false} />
           <ReTooltip
             contentStyle={{
-              background: "var(--surface)",
+              backgroundColor: "var(--surface)",
               border: "1px solid var(--line)",
               borderRadius: "12px",
               fontSize: "12px",
+              color: "var(--fg)",
             }}
+            labelStyle={{ color: "var(--fg)" }}
+            itemStyle={{ color: "var(--fg)" }}
+            wrapperStyle={{ outline: "none" }}
           />
           <Area
             type="monotone"
