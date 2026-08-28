@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { AlertTriangle, CheckCircle2, Info, X } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -115,11 +116,14 @@ function ConfirmDialog({
   loading = false,
   onConfirm,
 }: ConfirmDialogProps) {
-  return (
+  const [mounted, setMounted] = React.useState(false);
+  React.useEffect(() => setMounted(true), []);
+
+  const dialog = (
     <AnimatePresence>
       {open ? (
         <div
-          className="fixed inset-0 z-[60] bg-black/60 backdrop-blur-[2px]"
+          className="fixed inset-0 z-[80] flex items-center justify-center bg-black/60 p-4 backdrop-blur-[2px]"
           style={{ animation: "fadeIn 150ms ease forwards" }}
           onClick={(e) => {
             if (e.target === e.currentTarget) onOpenChange(false);
@@ -134,7 +138,8 @@ function ConfirmDialog({
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.96, y: 8 }}
             transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-            className="fixed left-1/2 top-1/2 w-[calc(100vw-2rem)] max-w-sm -translate-x-1/2 -translate-y-1/2 rounded-2xl border border-line bg-surface p-6 shadow-pop focus:outline-none"
+            className="w-full max-w-sm rounded-2xl border border-line bg-surface p-6 shadow-pop focus:outline-none"
+            onClick={(e) => e.stopPropagation()}
           >
             <h2 className="text-base font-semibold text-fg">{title}</h2>
             <p className="mt-2 text-sm leading-relaxed text-muted">{description}</p>
@@ -166,6 +171,10 @@ function ConfirmDialog({
       ) : null}
     </AnimatePresence>
   );
+
+  if (!mounted) return null;
+  if (typeof document === "undefined") return dialog;
+  return createPortal(dialog, document.body);
 }
 
 export { ConfirmDialog };
